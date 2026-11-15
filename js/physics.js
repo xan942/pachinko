@@ -41,25 +41,54 @@ export function removePeg(engine, peg) {
   Composite.remove(engine.world, peg.body); // the peg stops existing physically
 }
 
-// launchBall: create a ball at the drop point, moving in the aimed direction
-// angleDeg: 0 = straight down, negative = left, positive = right; power: 0..1
-export function launchBall(engine, angleDeg, power) {
-  const ball = Bodies.circle(DROP.x, DROP.y, BALL.radius, {
-    // round body at the drop point
+// createBall: a ball at (x, y) moving at (vx, vy), carrying a pot
+export function createBall(engine, x, y, vx, vy, tier, pot) {
+  const ball = Bodies.circle(x, y, BALL.radius, {
+    // round body
     restitution: BALL.restitution, // bounciness
     friction: BALL.friction, // grip against pegs
     label: "ball", // lets collisions tell balls apart
   });
-  const rad = (angleDeg * Math.PI) / 180; // degrees → radians for sin/cos
-  const speed = DROP.maxSpeed * power; // 0% power = no starting speed
-  Body.setVelocity(ball, {
-    x: Math.sin(rad) * speed,
-    y: Math.cos(rad) * speed,
-  }); // push along the aim
-  ball.pot = 0; // money collected from pegs so far
+  Body.setVelocity(ball, { x: vx, y: vy }); // starting motion
+  ball.pot = pot; // money collected from pegs so far
+  ball.tier = tier; // tier multiplier (m)
+  ball.adds = 0; // sum of multiplier additives picked up this drop
   ball.touches = 0; // pegs claimed so far (for playtesting)
+  ball.portals = 0; // times it has been sent back to the top
   Composite.add(engine.world, ball); // drop it into the world
   return ball; // main.js keeps track of it
+}
+
+// launchBall: a new ball at the drop point, moving in the aimed direction
+// angleDeg: 0 = straight down, negative = left, positive = right; power: 0..1
+export function launchBall(engine, angleDeg, power, tier) {
+  const rad = (angleDeg * Math.PI) / 180; // degrees → radians for sin/cos
+  const speed = DROP.maxSpeed * power; // 0% power = no starting speed
+  return createBall(
+    engine,
+    DROP.x,
+    DROP.y,
+    Math.sin(rad) * speed,
+    Math.cos(rad) * speed,
+    tier,
+    0,
+  ); // empty pot
+}
+
+// pushBall: throw a ball in a random direction, faster than it was going
+export function pushBall(ball, rng) {
+  const speed = Math.max(ball.speed * PEG.pushSpeed, PEG.pushMinSpeed); // new speed
+  const dir = rng() * Math.PI * 2; // random direction, all the way round
+  Body.setVelocity(ball, {
+    x: Math.cos(dir) * speed,
+    y: Math.sin(dir) * speed,
+  }); // apply it
+}
+
+// portalBall: send a ball back to the drop point, at rest
+export function portalBall(ball) {
+  Body.setPosition(ball, { x: DROP.x, y: DROP.y }); // back to the top
+  Body.setVelocity(ball, { x: 0, y: 0 }); // no speed
 }
 
 // removeBall: take a ball out of the world

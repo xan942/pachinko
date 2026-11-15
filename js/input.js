@@ -21,7 +21,7 @@ export function setupInput(canvas, slider, label, onDrop) {
     const y = ((e.clientY - r.top) * canvas.height) / r.height; // mouse y in board pixels
     const dy = Math.max(y - DROP.y, 0.001); // distance below the drop point (never ≤ 0)
     const deg = (Math.atan2(x - DROP.x, dy) * 180) / Math.PI; // angle from straight down; + = right
-    aim.angleDeg = Math.max(-DROP.coneDeg, Math.min(DROP.coneDeg, deg)); // clamp into the 120° cone
+    aim.angleDeg = Math.max(-DROP.coneDeg, Math.min(DROP.coneDeg, deg)); // clamp into the aim cone (DROP.coneDeg each side)
   });
 
   canvas.addEventListener(

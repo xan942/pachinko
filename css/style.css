@@ -42,3 +42,9 @@ body {
 .help {
   opacity: 0.6;                  /* dimmer text for the controls reminder */
 }
+
+.gold { color: hsl(38, 95%, 62%); }   /* value peg */
+.blue { color: hsl(215, 90%, 62%); }  /* multiplier additive peg */
+.red { color: hsl(0, 85%, 62%); }     /* mine */
+.yellow { color: hsl(60, 95%, 62%); } /* push peg */
+.cyan { color: hsl(185, 90%, 62%); }  /* split or portal: unknown until hit */
