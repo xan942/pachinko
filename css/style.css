@@ -1,0 +1,44 @@
+/* style.css — page layout and colours */
+
+:root {
+  color-scheme: dark;            /* dark browser defaults (scrollbars, form controls) */
+}
+
+body {
+  margin: 0;                     /* no gap around the page */
+  background: #111118;           /* page background */
+  color: #ddddee;                /* text colour */
+  font-family: monospace;        /* arcade-style fixed-width text */
+}
+
+.game {
+  display: flex;                 /* board and HUD in a row */
+  gap: 16px;                     /* space between them */
+  justify-content: center;       /* centred on the page */
+  padding: 16px;                 /* space around the edges */
+}
+
+#board {
+  height: calc(100vh - 32px);    /* as tall as the window allows (minus padding) */
+  width: auto;                   /* width follows the 600×800 shape */
+  background: #1b1b24;           /* board background */
+  border-radius: 8px;            /* soft corners */
+  cursor: crosshair;             /* aiming cursor */
+}
+
+.hud {
+  min-width: 200px;              /* keep the panel from squashing */
+}
+
+.hud p {
+  margin: 0 0 8px;               /* small gap under each line */
+}
+
+.hud input {
+  width: 100%;                   /* slider fills the panel */
+  margin-bottom: 8px;            /* gap under the slider */
+}
+
+.help {
+  opacity: 0.6;                  /* dimmer text for the controls reminder */
+}
