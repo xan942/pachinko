@@ -29,9 +29,8 @@ export const PEG = {
   disappearMs: 2000, // a claimed peg vanishes this long after the touch
   types: [
     // peg types and how often each appears (weights add up to 100)
-    { type: "plain", weight: 40 }, // obstacle only, no value or effect
-    { type: "value", weight: 30 }, // adds $1–$3 to the ball's pot
-    { type: "mine", weight: 8 }, // deletes the ball and its pot
+    { type: "value", weight: 70 }, // adds $1–$3 to the ball's pot
+    { type: "mine", weight: 8 }, // takes part of the ball's pot, or deletes the ball
     { type: "additive", weight: 7 }, // adds 0.05–2.00 to the ball's multiplier
     { type: "push", weight: 6 }, // throws the ball in a random direction
     { type: "split2", weight: 4 }, // splits the ball in two
@@ -44,28 +43,33 @@ export const PEG = {
     { value: 2, weight: 30 }, // $2 on 30%
     { value: 3, weight: 10 }, // $3 on 10%
   ],
+  mines: [
+    // mine tiers, common to rare: the share of the ball's pot each one takes
+    { take: 0.25, weight: 50 }, // takes a quarter of the pot
+    { take: 0.5, weight: 30 }, // takes half
+    { take: 0.75, weight: 15 }, // takes three quarters
+    { take: 1, kill: true, weight: 5 }, // deletes the ball and its whole pot
+  ],
   additive: { min: 0.05, max: 2, power: 3 }, // additive = min + (max − min) × r^power; a higher power makes low values more common
   pushSpeed: 1.5, // a push peg sets the ball's speed to this × its current speed...
   pushMinSpeed: 4, // ...but never slower than this
 };
 
 export const COLORS = {
-  // colours; pegs use HSL so their brightness can follow their strength
-  plain: "#ffffff", // plain peg: always solid white
+  // one colour per peg type
+  value: "#3ddc6a", // value ($): green
+  additive: "#4f8ff7", // multiplier additive: blue
+  mine: "#f04848", // mine: red
+  push: "#f5e642", // push: yellow
+  mystery: "#33d6e0", // split or portal: cyan, so the player can't tell which
   claimed: "#55556a", // any peg after a ball has touched it
   ball: "#ff6ad5", // the ball and the aim line
   wall: "#2a2a38", // side walls
-  value: { h: 38, s: 95 }, // gold
-  additive: { h: 215, s: 90 }, // blue
-  mine: { h: 0, s: 85 }, // red
-  push: { h: 60, s: 95 }, // yellow
-  mystery: { h: 185, s: 90 }, // cyan: split and portal share it, so the player can't tell which
-  dim: 30, // lightness (%) of the weakest peg of a type
-  bright: 62, // lightness (%) of the strongest
 };
 
 export const FLOATER = {
   // the text that fades in and out where a peg is hit
+  font: "bold 18px monospace", // text size and weight
   lifeMs: 1000, // how long it stays
   fadeInMs: 150, // how long it takes to appear
   rise: 30, // how far it drifts up over its life, in pixels

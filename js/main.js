@@ -35,6 +35,8 @@ let rng = makeRng(newSeed()); // random numbers for this board (push directions,
 let dropActive = false; // true from launch until every ball has left
 let drops = 0; // the drop counter (score)
 let simTime = 0; // simulation clock in ms; peg timers and floaters use it
+let dropPots = []; // pot of each ball that finished this drop (null = deleted by a mine)
+let dropTouches = 0; // pegs claimed by all balls this drop
 
 // newBoard: clear the old pegs and build a fresh random board
 function newBoard() {
@@ -55,12 +57,23 @@ function addFloater(text, peg) {
   }); // starts just above the peg
 }
 
-// finishBall: take a ball off the board and show what it carried
-function finishBall(ball, note = "") {
+// finishBall: take a ball off the board and record what it carried
+function finishBall(ball, killed = false) {
   removeBall(engine, ball); // remove it from the world
   ball.done = true; // mark it finished
-  hud.lastPot.textContent = Math.round(ball.pot) + note; // what it carried, in whole dollars
-  hud.lastTouches.textContent = ball.touches; // how many pegs it claimed
+  dropPots.push(killed ? null : ball.pot); // its pot, or null if a mine deleted it
+  dropTouches += ball.touches; // add its pegs to the drop's total
+}
+
+// showDropResult: "Last pot" = total of every ball's pot this drop, then each ball's pot
+function showDropResult() {
+  const total = dropPots.reduce((sum, p) => sum + Math.round(p ?? 0), 0); // add up the whole-dollar pots
+  const each = dropPots.map((p) => (p === null ? "✕" : `$${Math.round(p)}`)); // each ball: "$4", or "✕" for a mine
+  const word = dropPots.length === 1 ? "ball" : "balls"; // "1 ball", "3 balls"
+  hud.lastPot.textContent = `${total} (${dropPots.length} ${word}: ${each.join(", ")})`; // e.g. 14 (3 balls: $2, $4, $8)
+  hud.lastTouches.textContent = dropTouches; // pegs claimed by the whole drop
+  dropPots = []; // empty the lists for the next drop
+  dropTouches = 0; // and the count
 }
 
 // splitBall: the original ball carries on and new balls appear beside it; the pot is shared evenly
@@ -94,7 +107,7 @@ function splitBall(ball, n, peg) {
 function applyHit(ball, peg) {
   if (ball.done) return; // the ball already left this step (e.g. a mine got it first)
   switch (peg.type) {
-    case "value": // gold: money into the pot
+    case "value": // green: money into the pot
       ball.pot += peg.value; // add the peg's value
       addFloater(`+$${peg.value}`, peg); // e.g. "+$2"
       break;
@@ -102,10 +115,15 @@ function applyHit(ball, peg) {
       ball.adds += peg.add; // add it to the ball's additives
       addFloater(`+${peg.add}x`, peg); // e.g. "+0.4x"
       break;
-    case "mine": // red: the ball and its pot are gone
-      addFloater(`−$${Math.round(ball.pot)}`, peg); // show what was lost
-      finishBall(ball, " (mine)"); // remove it
+    case "mine": {
+      // red: takes part of the pot; the rarest tier deletes the ball
+      const lost = ball.pot * peg.mine.take; // how much this tier takes
+      addFloater(`−$${Math.round(lost)}${peg.mine.kill ? " ✕" : ""}`, peg); // e.g. "−$2", or "−$7 ✕" when deleted
+      if (peg.mine.kill)
+        finishBall(ball, true); // deleted, pot and all
+      else ball.pot -= lost; // the ball carries on with the rest
       break;
+    }
     case "push": // yellow: thrown in a random direction
       pushBall(ball, rng); // new direction and speed
       addFloater("PUSH", peg); // label it
@@ -122,7 +140,7 @@ function applyHit(ball, peg) {
     case "split3": // cyan: split in three
       splitBall(ball, 3, peg); // original + 2
       break;
-  } // plain pegs do nothing
+  }
 }
 
 // when a ball touches a peg: claim it at once (it grays out), then apply its effect after the physics step
@@ -178,6 +196,7 @@ function step() {
   if (dropActive && balls.length === 0) {
     // every ball from this drop is gone
     dropActive = false; // the drop is over
+    showDropResult(); //total the drop's pots
     newBoard(); // show the next board, ready to aim at
   }
 }
@@ -226,7 +245,7 @@ function draw() {
       ball.adds > 0 ? ` ×${Number((ball.tier + ball.adds).toFixed(2))}` : ""; // its multiplier, once it has additives
     ctx.fillText(`$${Math.round(ball.pot)}${mult}`, x, y - BALL.radius - 4); // its pot (and multiplier), floating above it
   }
-  ctx.font = "bold 13px monospace"; // floater font
+  ctx.font = FLOATER.font; // floater font
   for (const f of floaters) {
     // every floater: fade in, then fade out while drifting up
     const age = simTime - f.born; // how long it has existed

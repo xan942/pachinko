@@ -21,28 +21,13 @@ function rollAdditive(rng) {
   return Math.round(raw * 20) / 20; // round to the nearest 0.05
 }
 
-// pegColor: the colour a peg shows before it is touched; stronger pegs are brighter
+// pegColor: the colour a peg shows before it is touched (one colour per type)
 function pegColor(peg) {
-  if (peg.type === "plain") return COLORS.plain; // plain pegs are always solid white
-  let hue = COLORS.mystery; // split and portal: cyan
-  let strength = 1; // 0 = weakest of its type (dim), 1 = strongest (bright)
-  if (peg.type === "value") {
-    hue = COLORS.value; // gold
-    strength = (peg.value - 1) / 2; // $1 dim … $3 bright
-  } else if (peg.type === "additive") {
-    hue = COLORS.additive; // blue
-    strength =
-      (peg.add - PEG.additive.min) / (PEG.additive.max - PEG.additive.min); // 0.05 dim … 2.00 bright
-  } else if (peg.type === "mine") {
-    hue = COLORS.mine; // red
-  } else if (peg.type === "push") {
-    hue = COLORS.push; // yellow
-  }
-  const light = COLORS.dim + (COLORS.bright - COLORS.dim) * strength; // brightness from the strength
-  return `hsl(${hue.h}, ${hue.s}%, ${light}%)`; // CSS colour string
+  if (["split2", "split3", "portal"].includes(peg.type)) return COLORS.mystery; // split and portal look the same
+  return COLORS[peg.type]; // value, additive, mine, push
 }
 
-// generateBoard: returns a list of pegs, each { x, y, type, value, add, color, claimed }
+// generateBoard: returns a list of pegs, each { x, y, type, value, add, mine, color, claimed }
 export function generateBoard(rng) {
   const pegs = []; // pegs placed so far
   const target = PEG.count + Math.round((rng() * 2 - 1) * PEG.countJitter); // 125–155 pegs this time
@@ -61,7 +46,8 @@ export function generateBoard(rng) {
     const type = pickWeighted(rng, PEG.types).type; // which kind of peg
     const value = type === "value" ? pickWeighted(rng, PEG.values).value : 0; // $1–$3 for a value peg, $0 otherwise
     const add = type === "additive" ? rollAdditive(rng) : 0; // 0.05–2.00 for an additive peg, 0 otherwise
-    const peg = { x, y, type, value, add, claimed: false }; // the peg
+    const mine = type === "mine" ? pickWeighted(rng, PEG.mines) : null; // mine tier, for a mine
+    const peg = { x, y, type, value, add, mine, claimed: false }; // the peg
     peg.color = pegColor(peg); // its colour, worked out once
     pegs.push(peg); // keep it
   }
