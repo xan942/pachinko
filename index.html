@@ -11,7 +11,15 @@
     <canvas id="board" width="600" height="800"></canvas>            <!-- the game board, 600×800 board pixels -->
     <aside class="hud">                                              <!-- the side panel -->
       <p>Drops: <span id="drops">0</span></p>                        <!-- drop counter (score) -->
-      <p>Last pot: $<span id="last-pot">0</span></p>                 <!-- what the last ball carried -->
+      <p>Bank: $<span id="bank">0</span></p>                         <!-- money in the bank -->
+      <p>Balls: <span id="balls">5</span></p>                        <!-- balls left to drop -->
+      <table class="stats">                                          <!-- the last drop, one row per ball -->
+        <caption>Last drop</caption>                                 <!-- table title -->
+        <thead>
+          <tr><th>Pot</th><th>Multipliers</th><th>Ball Total</th></tr> <!-- column headings -->
+        </thead>
+        <tbody id="last-drop"></tbody>                               <!-- rows filled in by main.js -->
+      </table>
       <p>Pegs claimed: <span id="last-touches">0</span></p>          <!-- how many pegs it claimed -->
       <label for="power">Power: <span id="power-label">50</span>%</label> <!-- power readout -->
       <input id="power" type="range" min="0" max="100" step="5" value="50"> <!-- power slider, 5% steps -->
@@ -22,6 +30,7 @@
       <span class="red">red mine</span> · 
       <span class="yellow">yellow push</span> · 
       <span class="cyan">cyan ?</span></p> <!-- peg key -->
+      <p class="help">Pockets: ×1 bank · ×2 double · ×5 jackpot · +1 free ball · −2 lose 2 drops · ✕ bust</p> <!-- pocket key -->
     </aside>
   </main>
   <script src="js/vendor/matter.min.js"></script>                    <!-- physics library (local copy) -->

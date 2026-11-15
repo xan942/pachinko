@@ -48,3 +48,24 @@ body {
 .red { color: #f04848; }    /* mine */
 .yellow { color: #f5e642; } /* push peg */
 .cyan { color: #33d6e0; }   /* split or portal: unknown until hit */
+
+.stats {
+  border-collapse: collapse;     /* single lines between cells */
+  margin: 0 0 8px;               /* gap under the table */
+}
+
+.stats caption {
+  text-align: left;              /* title on the left, like the other HUD lines */
+  margin-bottom: 4px;            /* small gap under the title */
+}
+
+.stats th,
+.stats td {
+  padding: 2px 12px 2px 0;       /* space between the columns */
+  text-align: right;             /* numbers line up on the right */
+}
+
+.stats th {
+  font-weight: normal;           /* headings not bold */
+  opacity: 0.6;                  /* dimmer, like the help text */
+}

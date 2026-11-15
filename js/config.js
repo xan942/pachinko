@@ -89,3 +89,67 @@ export const PHYSICS = {
   gravityY: 1, // Matter.js gravity strength (1 is its default)
   stepMs: 1000 / 60, // fixed step: 60 per second, identical on every computer
 };
+export const RUN = {
+  // what a fresh run starts with
+  startBalls: 5, // balls in the inventory
+  startBank: 0, // money in the bank
+};
+
+export const POCKET = {
+  // the pockets along the bottom edge; their order is shuffled for every drop
+  top: 740, // where the dividers between pockets start
+  divider: 4, // divider thickness
+  types: [
+    // width = share of the space between the walls; factor multiplies the ball's subtotal
+    {
+      id: "bank",
+      label: "×1",
+      text: "1x",
+      factor: 1,
+      width: 32,
+      color: "#8a9bc4",
+    }, // Bank
+    {
+      id: "double",
+      label: "×2",
+      text: "2x",
+      factor: 2,
+      width: 16,
+      color: "#3fc1b5",
+    }, // Double
+    {
+      id: "jackpot",
+      label: "×5",
+      text: "5x",
+      factor: 5,
+      width: 5,
+      color: "#f5c542",
+    }, // Jackpot
+    {
+      id: "free",
+      label: "+1",
+      text: "+1 BALL",
+      factor: 1,
+      width: 9,
+      color: "#7bd65a",
+      freeBalls: 1,
+    }, // Free ball: pays ×1 and gives +1 ball
+    {
+      id: "lose",
+      label: "−2",
+      text: "−2 DROPS",
+      factor: 1,
+      width: 12,
+      color: "#f08a3c",
+      loseDrops: 2,
+    }, // Lose drops: pays ×1 and takes 2 off the score
+    {
+      id: "bust",
+      label: "✕",
+      text: "BUST",
+      factor: 0,
+      width: 26,
+      color: "#d94a4a",
+    }, // Bust: the pot is lost
+  ],
+};

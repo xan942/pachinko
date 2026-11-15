@@ -1,6 +1,6 @@
 // physics.js — everything that talks to Matter.js: the world, walls, pegs, balls and collisions
 
-import { BOARD, BALL, PEG, DROP, PHYSICS } from "./config.js"; // tuning values
+import { BOARD, BALL, PEG, DROP, PHYSICS, POCKET } from "./config.js"; // tuning values
 
 const { Engine, Bodies, Body, Composite, Events } = window.Matter; // Matter.js parts (loaded by vendor/matter.min.js)
 
@@ -91,6 +91,24 @@ export function portalBall(ball) {
   Body.setVelocity(ball, { x: 0, y: 0 }); // no speed
 }
 
+// addDividers: a thin solid wall between each pair of neighbouring pockets
+export function addDividers(engine, pockets) {
+  const h = BOARD.height - POCKET.top; // divider height
+  const bodies = pockets.slice(1).map((p) =>
+    // one divider at the left edge of every pocket except the first
+    Bodies.rectangle(p.x0, POCKET.top + h / 2, POCKET.divider, h, {
+      isStatic: true,
+      label: "divider",
+    }),
+  );
+  Composite.add(engine.world, bodies); // put them in the world
+  return bodies; // main.js removes them before the next board
+}
+
+// removeBodies: take a list of bodies out of the world
+export function removeBodies(engine, bodies) {
+  Composite.remove(engine.world, bodies); // remove them all at once
+}
 // removeBall: take a ball out of the world
 export function removeBall(engine, ball) {
   Composite.remove(engine.world, ball); // the ball stops existing physically

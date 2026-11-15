@@ -1,6 +1,6 @@
 // board.js — builds a new random board of pegs for each drop
 
-import { BOARD, BALL, PEG, DROP, COLORS } from "./config.js"; // tuning values
+import { BOARD, BALL, PEG, DROP, COLORS, POCKET } from "./config.js"; // tuning values
 
 // pickWeighted: choose one entry from a list; a bigger weight means more likely
 function pickWeighted(rng, list) {
@@ -52,4 +52,21 @@ export function generateBoard(rng) {
     pegs.push(peg); // keep it
   }
   return pegs; // the finished board
+}
+// generatePockets: the pockets in a random order, each given its left and right edge (x0, x1)
+export function generatePockets(rng) {
+  const order = [...POCKET.types]; // a copy, so the config list keeps its order
+  for (let i = order.length - 1; i > 0; i--) {
+    // shuffle (Fisher–Yates): swap each slot with a random slot at or before it
+    const j = Math.floor(rng() * (i + 1)); // random slot from 0 to i
+    [order[i], order[j]] = [order[j], order[i]]; // swap the two
+  }
+  const total = order.reduce((sum, p) => sum + p.width, 0); // add up the widths (100)
+  const span = BOARD.width - BOARD.wall * 2; // space between the walls
+  let x = BOARD.wall; // left edge of the first pocket
+  return order.map((p) => {
+    const x0 = x; // this pocket's left edge
+    x += (p.width / total) * span; // step across its width to its right edge
+    return { ...p, x0, x1: x }; // the pocket with its edges
+  });
 }

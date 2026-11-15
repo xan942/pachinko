@@ -1,13 +1,24 @@
 // main.js — the game loop: builds boards, launches balls, steps the physics and draws everything
-
-import { BOARD, BALL, PEG, DROP, PHYSICS, COLORS, FLOATER } from "./config.js"; // tuning values
+import {
+  BOARD,
+  BALL,
+  PEG,
+  DROP,
+  PHYSICS,
+  COLORS,
+  FLOATER,
+  RUN,
+  POCKET,
+} from "./config.js"; // tuning values
 import { makeRng, newSeed } from "./rng.js"; // seeded random numbers
-import { generateBoard } from "./board.js"; // random peg layouts
+import { generateBoard, generatePockets } from "./board.js"; // random peg layouts and pocket order
 import {
   createWorld,
   stepWorld,
   addPegs,
   removePeg,
+  addDividers,
+  removeBodies,
   createBall,
   launchBall,
   pushBall,
@@ -22,57 +33,115 @@ const ctx = canvas.getContext("2d"); // its 2D drawing tools
 const hud = {
   // HUD text that the game updates
   drops: document.getElementById("drops"), // drop counter
-  lastPot: document.getElementById("last-pot"), // pot of the last ball to finish
+  bank: document.getElementById("bank"), // money in the bank
+  balls: document.getElementById("balls"), // balls left in the inventory
+  lastDrop: document.getElementById("last-drop"), // the last drop's table, one row per ball
   lastTouches: document.getElementById("last-touches"), // pegs that ball claimed
 };
 
 const engine = createWorld(); // physics world with walls
 let pegs = []; // pegs on the current board
+let pockets = []; // pockets on the current board, left to right
+let dividers = []; // the divider bodies between the pockets
 let balls = []; // balls on the board right now
 let hits = []; // peg touches from this step, applied after the physics step
 let floaters = []; // fading text above pegs that were just hit
 let rng = makeRng(newSeed()); // random numbers for this board (push directions, split angles)
 let dropActive = false; // true from launch until every ball has left
-let drops = 0; // the drop counter (score)
 let simTime = 0; // simulation clock in ms; peg timers and floaters use it
-let dropPots = []; // pot of each ball that finished this drop (null = deleted by a mine)
+let dropRows = []; // one row per ball that finished this drop: { pot, mult, payout } (pot null = deleted by a mine)
 let dropTouches = 0; // pegs claimed by all balls this drop
 
-// newBoard: clear the old pegs and build a fresh random board
-function newBoard() {
-  for (const peg of pegs) if (!peg.gone) removePeg(engine, peg); // remove any pegs still standing
-  rng = makeRng(newSeed()); // one seed drives the whole board and its random effects
-  pegs = generateBoard(rng); // new layout
-  addPegs(engine, pegs); // give the new pegs bodies
+// run state: the only things that carry over from one drop to the next
+let drops = 0; // the drop counter (score)
+let bank = RUN.startBank; // money
+let inventory = RUN.startBalls; // balls left to drop
+let runOver = false; // true once the run has ended
+
+// updateHud: show the current run state
+function updateHud() {
+  hud.drops.textContent = drops; // drop counter
+  hud.bank.textContent = bank; // bank
+  hud.balls.textContent = inventory; // balls left
 }
 
-// addFloater: fading text above a peg, in that peg's colour
-function addFloater(text, peg) {
+// newBoard: clear the old pegs and dividers, then build a fresh random board and pocket order
+function newBoard() {
+  for (const peg of pegs) if (!peg.gone) removePeg(engine, peg); // remove any pegs still standing
+  removeBodies(engine, dividers); // remove the old dividers
+  rng = makeRng(newSeed()); // one seed drives the whole board and its random effects
+  pegs = generateBoard(rng); // new layout
+  pockets = generatePockets(rng); // new pocket order
+  addPegs(engine, pegs); // give the new pegs bodies
+  dividers = addDividers(engine, pockets); // and the pockets their dividers
+}
+
+// newRun: start again from 5 balls and $0
+function newRun() {
+  drops = 0; // score back to 0
+  bank = RUN.startBank; // empty bank
+  inventory = RUN.startBalls; // fresh balls
+  runOver = false; // the run is live again
+  hud.lastDrop.innerHTML = ""; // clear the last drop's table
+  hud.lastTouches.textContent = "0";
+  updateHud(); // show it all
+}
+
+// addFloater: fading text just above a point (a peg or a pocket), in its colour
+function addFloater(text, at) {
   floaters.push({
     text,
-    x: peg.x,
-    y: peg.y - 10,
-    color: peg.color,
+    x: at.x,
+    y: at.y - 10,
+    color: at.color,
     born: simTime,
-  }); // starts just above the peg
+  }); // starts just above the point
 }
 
 // finishBall: take a ball off the board and record what it carried
 function finishBall(ball, killed = false) {
   removeBall(engine, ball); // remove it from the world
   ball.done = true; // mark it finished
-  dropPots.push(killed ? null : ball.pot); // its pot, or null if a mine deleted it
   dropTouches += ball.touches; // add its pegs to the drop's total
+  if (killed)
+    dropRows.push({ pot: null }); // a deleted ball pays nothing
+  else landBall(ball); // the others fell into a pocket
 }
 
-// showDropResult: "Last pot" = total of every ball's pot this drop, then each ball's pot
+// landBall: pay out a ball that fell into a pocket
+function landBall(ball) {
+  const x = Math.min(
+    Math.max(ball.position.x, BOARD.wall),
+    BOARD.width - BOARD.wall - 0.01,
+  ); // keep x inside the pocket row
+  const pocket =
+    pockets.find((p) => x >= p.x0 && x < p.x1) ?? pockets[pockets.length - 1]; // the pocket under the ball
+  const pot = Math.round(ball.pot); // its pot as it reaches the pocket, in whole dollars
+  const hundredths = Math.round((ball.tier + ball.adds) * pocket.factor * 100); // every multiplier at once, (m + additives) × pocket factor, in exact hundredths
+  const mult = hundredths / 100; // e.g. 1.8
+  const payout = Math.round((pot * hundredths) / 100); // the ball's total; bank whole dollars
+  bank += payout; // into the bank
+  inventory += pocket.freeBalls ?? 0; // free-ball pocket: +1 ball
+  drops = Math.max(0, drops - (pocket.loseDrops ?? 0)); // lose-drops pocket: −2, never below 0
+  dropRows.push({ pot, mult, payout }); // a row for the HUD table
+  const text = payout > 0 ? `${pocket.text} +$${payout}` : pocket.text; // e.g. "2x +$8", or "BUST"
+  addFloater(text, { x, y: POCKET.top, color: pocket.color }); // above the pocket it fell into
+  updateHud(); // show the new bank, balls and drops
+}
+// row: one table row from three cells
+function row(pot, mult, total) {
+  return `<tr><td>${pot}</td><td>${mult}</td><td>${total}</td></tr>`; // e.g. $15 | ×1.8 | $27
+}
+// showDropResult: fill the "Last drop" table, one row per ball
 function showDropResult() {
-  const total = dropPots.reduce((sum, p) => sum + Math.round(p ?? 0), 0); // add up the whole-dollar pots
-  const each = dropPots.map((p) => (p === null ? "✕" : `$${Math.round(p)}`)); // each ball: "$4", or "✕" for a mine
-  const word = dropPots.length === 1 ? "ball" : "balls"; // "1 ball", "3 balls"
-  hud.lastPot.textContent = `${total} (${dropPots.length} ${word}: ${each.join(", ")})`; // e.g. 14 (3 balls: $2, $4, $8)
+  const rows = dropRows.map((r) =>
+    r.pot === null
+      ? row("–", "mine", "$0")
+      : row(`$${r.pot}`, `×${r.mult}`, `$${r.payout}`),
+  ); // each ball: pot, all its multipliers combined, what it paid
+  hud.lastDrop.innerHTML = rows.join(""); // show the table
   hud.lastTouches.textContent = dropTouches; // pegs claimed by the whole drop
-  dropPots = []; // empty the lists for the next drop
+  dropRows = []; // empty the list for the next drop
   dropTouches = 0; // and the count
 }
 
@@ -159,10 +228,12 @@ const aim = setupInput(
   document.getElementById("power-label"), // the "N%" text beside it
   (angleDeg, power) => {
     // runs on each click
+    if (runOver) return newRun(); // after a run ends, a click starts a new one
     if (dropActive) return; // a drop is still running: ignore the click
     dropActive = true; // a drop is now running
+    inventory -= 1; // use up one ball
     drops += 1; // score +1 at launch
-    hud.drops.textContent = drops; // show the new count
+    updateHud(); // show the new counts
     balls.push(launchBall(engine, angleDeg, power, BALL.tier)); // launch the ball
   },
 );
@@ -189,7 +260,7 @@ function step() {
   for (const ball of balls) {
     // check every ball
     if (!ball.done && ball.position.y > BOARD.height + BALL.radius)
-      finishBall(ball); // it fell out of the bottom
+      finishBall(ball); // it fell out of the bottom, through a pocket
   }
   balls = balls.filter((b) => !b.done); // keep only balls still in play
   floaters = floaters.filter((f) => simTime - f.born < FLOATER.lifeMs); // drop floaters that have faded out
@@ -197,6 +268,7 @@ function step() {
     // every ball from this drop is gone
     dropActive = false; // the drop is over
     showDropResult(); //total the drop's pots
+    if (inventory === 0) runOver = true; // no balls left: the run ends (buying balls comes with the shop)
     newBoard(); // show the next board, ready to aim at
   }
 }
@@ -214,13 +286,33 @@ function draw() {
   ctx.fillStyle = COLORS.wall; // wall colour
   ctx.fillRect(0, 0, BOARD.wall, BOARD.height); // left wall
   ctx.fillRect(BOARD.width - BOARD.wall, 0, BOARD.wall, BOARD.height); // right wall
+  ctx.font = "12px monospace"; // pocket label font
+  ctx.textAlign = "center"; // labels centred on their point
+  for (const p of pockets) {
+    // every pocket: a faint coloured band along the bottom with its label
+    ctx.fillStyle = p.color; // pocket colour
+    ctx.globalAlpha = 0.3; // faint band
+    ctx.fillRect(p.x0, POCKET.top, p.x1 - p.x0, BOARD.height - POCKET.top); // the band
+    ctx.globalAlpha = 1; // solid label
+    ctx.fillText(p.label, (p.x0 + p.x1) / 2, BOARD.height - 10); // the label, centred in the band
+  }
+  ctx.fillStyle = COLORS.wall; // divider colour (same as the walls)
+  for (const p of pockets.slice(1)) {
+    // a divider at the left edge of every pocket except the first
+    ctx.fillRect(
+      p.x0 - POCKET.divider / 2,
+      POCKET.top,
+      POCKET.divider,
+      BOARD.height - POCKET.top,
+    ); // the divider
+  }
   for (const peg of pegs) {
     // every peg
     if (peg.gone) continue; // vanished pegs aren't drawn
     ctx.fillStyle = peg.claimed ? COLORS.claimed : peg.color; // gray once claimed, its own colour before
     circle(peg.x, peg.y, PEG.radius); // the peg dot
   }
-  if (!dropActive) {
+  if (!dropActive && !runOver) {
     // between drops, show the aim
     const rad = (aim.angleDeg * Math.PI) / 180; // aim angle in radians
     const len = 20 + 80 * aim.power; // longer line = more power
@@ -234,7 +326,6 @@ function draw() {
     circle(DROP.x, DROP.y, BALL.radius); // the waiting ball
   }
   ctx.font = "12px monospace"; // pot label font
-  ctx.textAlign = "center"; // centre labels over their point
   for (const ball of balls) {
     // every ball in play
     const { x, y } = ball.position; // where it is now
@@ -257,6 +348,16 @@ function draw() {
     ctx.fillText(f.text, f.x, f.y - (age / FLOATER.lifeMs) * FLOATER.rise); // drifting upward
   }
   ctx.globalAlpha = 1; // back to fully solid for the next frame
+  if (runOver) {
+    // the run has ended: dim the board and show the result
+    ctx.fillStyle = "rgba(0, 0, 0, 0.6)"; // see-through black
+    ctx.fillRect(0, 0, BOARD.width, BOARD.height); // over the whole board
+    ctx.fillStyle = "#ffffff"; // text colour
+    ctx.font = "24px monospace"; // big text
+    ctx.fillText(`Run over: ${drops} drops`, BOARD.width / 2, BOARD.height / 2); // the final score
+    ctx.font = "14px monospace"; // smaller text
+    ctx.fillText("Click for a new run", BOARD.width / 2, BOARD.height / 2 + 30); // what to do next
+  }
 }
 
 // frame: runs once per screen refresh; physics runs in fixed steps, drawing as often as the screen allows
@@ -275,4 +376,5 @@ function frame(now) {
 }
 
 newBoard(); // build the first board
+updateHud(); // show the starting balls and bank
 requestAnimationFrame(frame); // start the loop
