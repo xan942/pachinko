@@ -1,0 +1,7 @@
+gitignore
+# macOS folder metadata files
+.DS_Store
+# Vim/nvim swap files left behind while editing
+*.swp
+# Local environment file, in case secrets ever end up in one
+.env
