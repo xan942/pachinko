@@ -69,3 +69,44 @@ body {
   font-weight: normal;           /* headings not bold */
   opacity: 0.6;                  /* dimmer, like the help text */
 }
+
+.picker {
+  display: flex;                 /* the three slots in a row */
+  gap: 16px;                     /* space between them */
+  justify-content: center;       /* centred in the dialog */
+  margin: 12px 0;                /* space above and below */
+}
+
+.slot {
+  display: flex;                 /* ▲, letter, ▼ ... */
+  flex-direction: column;        /* ... stacked top to bottom */
+  align-items: center;           /* centred in the column */
+  gap: 4px;                      /* small space between them */
+}
+
+.slot .letter {
+  font-size: 40px;               /* big arcade letters */
+  width: 1.2em;                  /* every slot the same width */
+  text-align: center;            /* letter in the middle */
+  border-bottom: 3px solid transparent; /* room for the underline, hidden by default */
+  cursor: pointer;               /* clickable: selects the slot */
+}
+
+.slot.current .letter {
+  border-bottom-color: #f5e642;  /* yellow underline on the slot being changed */
+}
+
+.arcade-btn {
+  font: inherit;                 /* same monospace font as the page */
+  color: inherit;                /* same text colour */
+  background: #22222e;           /* dark button face */
+  border: 1px solid #44445a;     /* thin border */
+  border-radius: 4px;            /* soft corners */
+  padding: 2px 10px;             /* comfortable click area */
+  cursor: pointer;               /* clickable */
+}
+
+.arcade-btn:focus-visible {
+  outline: 2px solid #f5e642;    /* yellow ring when reached with Tab */
+}
+
