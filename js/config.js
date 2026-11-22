@@ -94,6 +94,13 @@ export const RUN = {
   startBalls: 5, // balls in the inventory
   startBank: 0, // money in the bank
 };
+export const SCOREBOARD = {
+  // the global scoreboard (footprintz data API, Phase 2)
+  api: "/api/scores", // same-site path on footprintz.fyi; no CORS needed
+  timeoutMs: 5000, // give up on a call after 5 s
+  maxScore: 1000000, // the API's MAX_SCORE: higher scores are refused
+  topN: 10, // rows the API returns
+};
 
 export const POCKET = {
   // the pockets along the bottom edge; their order is shuffled for every drop
