@@ -10,9 +10,14 @@
   <main class="game">                                                <!-- board and HUD side by side -->
     <canvas id="board" width="600" height="800"></canvas>            <!-- the game board, 600×800 board pixels -->
     <aside class="hud">                                              <!-- the side panel -->
-      <p>Balls Dropped: <span id="drops">0</span></p>                        <!-- drop counter (score) -->
+      <p>Balls Dropped: <span id="drops">0</span></p>                        <!-- balls dropped this run; drives prices and peg values -->
       <p>Bank: $<span id="bank">0</span></p>                         <!-- money in the bank -->
       <p>Balls: <span id="balls">5</span></p>                        <!-- balls left to drop -->
+      <p class="buttons">                                            <!-- the two run buttons, side by side -->
+        <button id="buy" class="arcade-btn" type="button">Buy 1x ball · $<span id="price">10</span></button> <!-- buy one ball at the current price -->
+        <button id="cashout" class="arcade-btn" type="button">Cash out</button> <!-- end the run and keep the bank as the score -->
+      </p>
+      <p class="help">Score = your bank when the run ends</p>          <!-- what the scoreboard records -->
       <table class="stats">                                          <!-- the last drop, one row per ball -->
         <caption>Last drop</caption>                                 <!-- table title -->
         <thead>
@@ -30,7 +35,7 @@
       <span class="red">red mine</span> · 
       <span class="yellow">yellow push</span> · 
       <span class="cyan">cyan ?</span></p> <!-- peg key -->
-      <p class="help">Pockets: ×1 bank · ×2 double · ×5 jackpot · +1 free ball · −2 lose 2 drops · ✕ bust</p> <!-- pocket key -->
+      <p class="help">Pockets: ×1 bank · ×2 double · ×5 jackpot · +1 free ball · −2 balls · ✕ bust</p> <!-- pocket key -->
     </aside>
   </main>
   <dialog id="game-over" class="game-over" aria-labelledby="go-title"></dialog> <!-- end-of-run dialog, filled in by gameover.js -->

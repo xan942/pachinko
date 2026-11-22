@@ -9,6 +9,7 @@ import {
   FLOATER,
   RUN,
   POCKET,
+  SHOP,
 } from "./config.js"; // tuning values
 import { makeRng, newSeed } from "./rng.js"; // seeded random numbers
 import { generateBoard, generatePockets } from "./board.js"; // random peg layouts and pocket order
@@ -39,6 +40,9 @@ const hud = {
   balls: document.getElementById("balls"), // balls left in the inventory
   lastDrop: document.getElementById("last-drop"), // the last drop's table, one row per ball
   lastTouches: document.getElementById("last-touches"), // pegs that ball claimed
+  price: document.getElementById("price"), // the 1x ball's price, on the Buy button
+  buy: document.getElementById("buy"), // the Buy button
+  cashout: document.getElementById("cashout"), // the Cash out button
 };
 
 const engine = createWorld(); // physics world with walls
@@ -53,18 +57,40 @@ let dropActive = false; // true from launch until every ball has left
 let simTime = 0; // simulation clock in ms; peg timers and floaters use it
 let dropRows = []; // one row per ball that finished this drop: { pot, mult, payout } (pot null = deleted by a mine)
 let dropTouches = 0; // pegs claimed by all balls this drop
+let pegScale = 1; // peg values this drop: × (1 + 2% per ball dropped before it)
+let cashoutArmed = 0; // time of the first Cash out click; a second click before it runs out ends the run
 
-// run state: the only things that carry over from one drop to the next
-let drops = 0; // the drop counter (score)
-let bank = RUN.startBank; // money
-let inventory = RUN.startBalls; // balls left to drop
+let drops = 0; // balls dropped this run; only drives prices and peg values
+let bank = RUN.startBank; // money; the score when the run ends
+let inventory = startQueue(); // balls left to drop, as a queue of tiers: the first in is dropped first
 let runOver = false; // true once the run has ended
 
-// updateHud: show the current run state
+// startQueue: the fresh-run inventory, 5 balls of 1x
+function startQueue() {
+  return Array(RUN.startBalls).fill(BALL.tier); // [1, 1, 1, 1, 1]
+}
+
+// ballPrice: what one ball of tier m costs now, in whole dollars
+function ballPrice(m = BALL.tier) {
+  const base = SHOP.basePrice + SHOP.tierStep * (m - 1); // $10 for 1x … $26 for 3x
+  return Math.round(base * (1 + SHOP.priceScale * drops)); // +3% of base per ball dropped
+}
+
+// updateHud: show the current run state and which buttons can be used
 function updateHud() {
-  hud.drops.textContent = drops; // drop counter
+  hud.drops.textContent = drops; // balls dropped
   hud.bank.textContent = bank; // bank
-  hud.balls.textContent = inventory; // balls left
+  hud.balls.textContent = inventory.length; // balls left
+  hud.price.textContent = ballPrice(); // the 1x price right now
+  hud.buy.disabled = runOver || dropActive || bank < ballPrice(); // only between drops, and only if affordable
+  hud.cashout.disabled = runOver || dropActive; // only between drops
+  if (
+    hud.cashout.disabled ||
+    performance.now() - cashoutArmed > SHOP.confirmMs
+  ) {
+    cashoutArmed = 0; // the confirm window ran out (or the button can't be used)
+    hud.cashout.textContent = "Cash out"; // back to the normal label
+  }
 }
 
 // newBoard: clear the old pegs and dividers, then build a fresh random board and pocket order
@@ -80,20 +106,41 @@ function newBoard() {
 
 // newRun: start again from 5 balls and $0
 function newRun() {
-  drops = 0; // score back to 0
+  drops = 0; // prices and peg values back to base
   bank = RUN.startBank; // empty bank
-  inventory = RUN.startBalls; // fresh balls
+  inventory = startQueue(); // fresh balls
   runOver = false; // the run is live again
   hud.lastDrop.innerHTML = ""; // clear the last drop's table
   hud.lastTouches.textContent = "0";
-  updateHud(); // show it all
+  updateHud(); // show all
 }
 // endRun: stop the run, show the game-over dialog, and start a new run once it closes
 function endRun(reason) {
   runOver = true; // no more drops
+  updateHud(); // grey out buttons
   showGameOver({ score: scoreFromBank(bank), reason }).then(newRun); // score = the bank, whole dollars rounded up
 }
+// bankrupt: true when nothing is left to drop and the cheapest ball can't be bought
+function bankrupt() {
+  return inventory.length === 0 && bank < ballPrice(); // no to both questions: game over
+}
+// Buy: one 1x ball at the current price, onto the back of the queue
+hud.buy.addEventListener("click", () => {
+  const price = ballPrice(); // what it costs now
+  if (runOver || dropActive || bank < price) return; // the button should be disabled, but check anyway
+  bank -= price; // pay for it
+  inventory.push(BALL.tier); // the new ball joins the back of the queue
+  updateHud(); // show the new bank and balls
+});
 
+// Cash out: the first click asks to confirm, a second click within 3 s ends the run
+hud.cashout.addEventListener("click", () => {
+  if (runOver || dropActive) return; // only between drops
+  if (cashoutArmed && performance.now() - cashoutArmed <= SHOP.confirmMs)
+    return endRun("Cashed out"); // confirmed
+  cashoutArmed = performance.now(); // start the confirm window
+  hud.cashout.textContent = "Confirm?"; // ask for the second click
+});
 // addFloater: fading text just above a point (a peg or a pocket), in its colour
 function addFloater(text, at) {
   floaters.push({
@@ -128,8 +175,8 @@ function landBall(ball) {
   const mult = hundredths / 100; // e.g. 1.8
   const payout = Math.round((pot * hundredths) / 100); // the ball's total; bank whole dollars
   bank += payout; // into the bank
-  inventory += pocket.freeBalls ?? 0; // free-ball pocket: +1 ball
-  drops = Math.max(0, drops - (pocket.loseDrops ?? 0)); // lose-drops pocket: −2, never below 0
+  for (let i = 0; i < (pocket.freeBalls ?? 0); i++) inventory.push(BALL.tier); // free-ball pocket: a 1x ball joins the back of the queue
+  inventory.splice(0, pocket.loseBalls ?? 0); // lose-balls pocket: the next 2 balls in the queue are gone (fewer if fewer are left)
   dropRows.push({ pot, mult, payout }); // a row for the HUD table
   const text = payout > 0 ? `${pocket.text} +$${payout}` : pocket.text; // e.g. "2x +$8", or "BUST"
   addFloater(text, { x, y: POCKET.top, color: pocket.color }); // above the pocket it fell into
@@ -184,8 +231,8 @@ function applyHit(ball, peg) {
   if (ball.done) return; // the ball already left this step (e.g. a mine got it first)
   switch (peg.type) {
     case "value": // green: money into the pot
-      ball.pot += peg.value; // add the peg's value
-      addFloater(`+$${peg.value}`, peg); // e.g. "+$2"
+      ball.pot += peg.value * pegScale; // add the peg's value, scaled for this drop (decimals kept)
+      addFloater(`+$${Number((peg.value * pegScale).toFixed(2))}`, peg); // e.g. "+$2.08"
       break;
     case "additive": // blue: raise this ball's multiplier
       ball.adds += peg.add; // add it to the ball's additives
@@ -237,11 +284,13 @@ const aim = setupInput(
     // runs on each click
     if (runOver) return; // the run is over: the game-over dialog starts the next one
     if (dropActive) return; // a drop is still running: ignore the click
+    if (inventory.length === 0) return; // nothing queued: buy a ball first
+    const tier = inventory.shift(); // the ball at the front of the queue
+    pegScale = 1 + SHOP.pegScale * drops; // this drop's peg values, from the balls dropped before it
     dropActive = true; // a drop is now running
-    inventory -= 1; // use up one ball
-    drops += 1; // score +1 at launch
+    drops += 1; // one more ball dropped (prices rise from the next drop)
     updateHud(); // show the new counts
-    balls.push(launchBall(engine, angleDeg, power, BALL.tier)); // launch the ball
+    balls.push(launchBall(engine, angleDeg, power, tier)); // launch it
   },
 );
 
@@ -275,8 +324,10 @@ function step() {
     // every ball from this drop is gone
     dropActive = false; // the drop is over
     showDropResult(); //total the drop's pots
-    if (inventory === 0) endRun("Out of balls"); // no balls left: the run ends (buying balls comes with the shop)
     newBoard(); // show the next board, ready to aim at
+    if (bankrupt())
+      endRun("Bankrupt"); // no balls and can't afford one: the run ends
+    else updateHud(); // the buttons can be used again
   }
 }
 
@@ -319,8 +370,8 @@ function draw() {
     ctx.fillStyle = peg.claimed ? COLORS.claimed : peg.color; // gray once claimed, its own colour before
     circle(peg.x, peg.y, PEG.radius); // the peg dot
   }
-  if (!dropActive && !runOver) {
-    // between drops, show the aim
+  if (!dropActive && !runOver && inventory.length > 0) {
+    // between drops, with the ball queued, show the aim
     const rad = (aim.angleDeg * Math.PI) / 180; // aim angle in radians
     const len = 20 + 80 * aim.power; // longer line = more power
     ctx.strokeStyle = COLORS.ball; // aim line colour
@@ -385,5 +436,6 @@ function frame(now) {
 }
 
 newBoard(); // build the first board
-updateHud(); // show the starting balls and bank
+updateHud(); // show the starting balls, bank and price
+setInterval(() => cashoutArmed && updateHud(), 500); // put "Confirm?" back to "Cash out" once its 3 s run out
 requestAnimationFrame(frame); // start the loop

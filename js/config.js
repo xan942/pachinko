@@ -91,8 +91,16 @@ export const PHYSICS = {
 };
 export const RUN = {
   // what a fresh run starts with
-  startBalls: 5, // balls in the inventory
+  startBalls: 5, // 1x balls in the inventory
   startBank: 0, // money in the bank
+};
+export const SHOP = {
+  // ball prices and how they rise as the run goes on (Tuning Table → Balls, Price Scaling)
+  basePrice: 10, // a 1x ball costs $10 before scaling
+  tierStep: 8, // +$8 for each +1x of multiplier ($26 for 3x)
+  priceScale: 0.03, // prices rise 3% of base per ball dropped
+  pegScale: 0.02, // peg values rise 2% per ball dropped (slower, which is what ends a run)
+  confirmMs: 3000, // Cash out needs a second click within 3 s
 };
 export const SCOREBOARD = {
   // the global scoreboard (footprintz data API, Phase 2)
@@ -144,12 +152,12 @@ export const POCKET = {
     {
       id: "lose",
       label: "−2",
-      text: "−2 DROPS",
+      text: "−2 BALLS",
       factor: 1,
       width: 12,
       color: "#f08a3c",
-      loseDrops: 2,
-    }, // Lose drops: pays ×1 and takes 2 off the score
+      loseBalls: 2,
+    }, // Lose balls: pays ×1 and takes the next 2 balls from the queue
     {
       id: "bust",
       label: "✕",

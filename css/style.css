@@ -43,6 +43,16 @@ body {
   opacity: 0.6;                  /* dimmer text for the controls reminder */
 }
 
+.buttons {
+  display: flex;                 /* Buy and Cash out in a row */
+  gap: 8px;                      /* space between them */
+}
+
+.arcade-btn:disabled {
+  opacity: 0.4;                  /* greyed out when it can't be used */
+  cursor: default;               /* no hand cursor */
+}
+
 .green { color: #3ddc6a; }  /* value peg */
 .blue { color: #4f8ff7; }   /* multiplier additive peg */
 .red { color: #f04848; }    /* mine */
