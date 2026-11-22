@@ -407,16 +407,9 @@ function draw() {
   }
   ctx.globalAlpha = 1; // back to fully solid for the next frame
   if (runOver) {
-    // the run has ended: dim the board and show the result
+    // the run has ended: dim the board behind the game-over dialog
     ctx.fillStyle = "rgba(0, 0, 0, 0.6)"; // see-through black
     ctx.fillRect(0, 0, BOARD.width, BOARD.height); // over the whole board
-    ctx.fillStyle = "#ffffff"; // text colour
-    ctx.font = "24px monospace"; // big text
-    ctx.fillText(
-      `Run over: $${scoreFromBank(bank)}`,
-      BOARD.width / 2,
-      BOARD.height / 2,
-    ); // the final score, behind the dialog
   }
 }
 
