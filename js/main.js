@@ -27,6 +27,8 @@ import {
   onPegTouch,
 } from "./physics.js"; // Matter.js helpers
 import { setupInput } from "./input.js"; // aim and power controls
+import { scoreFromBank } from "./scoreboard.js"; // the bank as the whole-dollar score
+import { showGameOver } from "./gameover.js"; // the end-of-run dialog
 
 const canvas = document.getElementById("board"); // the <canvas> the game is drawn on
 const ctx = canvas.getContext("2d"); // its 2D drawing tools
@@ -85,6 +87,11 @@ function newRun() {
   hud.lastDrop.innerHTML = ""; // clear the last drop's table
   hud.lastTouches.textContent = "0";
   updateHud(); // show it all
+}
+// endRun: stop the run, show the game-over dialog, and start a new run once it closes
+function endRun(reason) {
+  runOver = true; // no more drops
+  showGameOver({ score: scoreFromBank(bank), reason }).then(newRun); // score = the bank, whole dollars rounded up
 }
 
 // addFloater: fading text just above a point (a peg or a pocket), in its colour
@@ -228,7 +235,7 @@ const aim = setupInput(
   document.getElementById("power-label"), // the "N%" text beside it
   (angleDeg, power) => {
     // runs on each click
-    if (runOver) return newRun(); // after a run ends, a click starts a new one
+    if (runOver) return; // the run is over: the game-over dialog starts the next one
     if (dropActive) return; // a drop is still running: ignore the click
     dropActive = true; // a drop is now running
     inventory -= 1; // use up one ball
@@ -268,7 +275,7 @@ function step() {
     // every ball from this drop is gone
     dropActive = false; // the drop is over
     showDropResult(); //total the drop's pots
-    if (inventory === 0) runOver = true; // no balls left: the run ends (buying balls comes with the shop)
+    if (inventory === 0) endRun("Out of balls"); // no balls left: the run ends (buying balls comes with the shop)
     newBoard(); // show the next board, ready to aim at
   }
 }
@@ -354,9 +361,11 @@ function draw() {
     ctx.fillRect(0, 0, BOARD.width, BOARD.height); // over the whole board
     ctx.fillStyle = "#ffffff"; // text colour
     ctx.font = "24px monospace"; // big text
-    ctx.fillText(`Run over: ${drops} drops`, BOARD.width / 2, BOARD.height / 2); // the final score
-    ctx.font = "14px monospace"; // smaller text
-    ctx.fillText("Click for a new run", BOARD.width / 2, BOARD.height / 2 + 30); // what to do next
+    ctx.fillText(
+      `Run over: $${scoreFromBank(bank)}`,
+      BOARD.width / 2,
+      BOARD.height / 2,
+    ); // the final score, behind the dialog
   }
 }
 

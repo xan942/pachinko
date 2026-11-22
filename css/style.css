@@ -110,3 +110,54 @@ body {
   outline: 2px solid #f5e642;    /* yellow ring when reached with Tab */
 }
 
+.game-over {
+  background: #1b1b24;           /* same as the board */
+  color: inherit;                /* page text colour */
+  border: 1px solid #44445a;     /* thin border */
+  border-radius: 8px;            /* soft corners */
+  padding: 16px 28px;            /* space inside */
+  min-width: 300px;              /* room for the table */
+  text-align: center;            /* centred text and buttons */
+}
+
+.game-over::backdrop {
+  background: rgba(0, 0, 0, 0.5); /* dim the page behind it */
+}
+
+.game-over h2 {
+  margin: 0 0 8px;               /* small gap under the heading */
+}
+
+.scores {
+  border-collapse: collapse;     /* single lines between rows */
+  margin: 8px auto;              /* centred */
+}
+
+.scores td {
+  padding: 2px 8px;              /* space between the columns */
+}
+
+.scores .place,
+.scores .score {
+  text-align: right;             /* numbers line up on the right */
+}
+
+.scores tr.me {
+  color: #f5e642;                /* the player's entry in yellow */
+}
+
+.scores tr.own td {
+  border-top: 1px solid #44445a; /* a rule sets the player's line apart */
+  padding-top: 6px;              /* and a little space above it */
+}
+
+.game-over .status {
+  min-height: 1.2em;             /* keeps the layout still when the message changes */
+  opacity: 0.8;                  /* a little dimmer */
+}
+
+.game-over .actions {
+  display: flex;                 /* buttons in a row */
+  gap: 12px;                     /* space between them */
+  justify-content: center;       /* centred */
+}
