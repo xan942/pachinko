@@ -48,6 +48,22 @@ body {
   gap: 8px;                      /* space between them */
 }
 
+.tier-pick {
+  display: flex;                 /* label, ▲, tier, ▼ in a row */
+  align-items: center;           /* lined up on their middles */
+  gap: 8px;                      /* space between them */
+}
+
+#tier {
+  min-width: 4ch;                /* "1.75x" and "1x" take the same room, so the ▼ doesn't jump */
+  text-align: center;            /* tier in the middle */
+  color: #f5e642;                /* yellow, like the initials picker's current slot */
+}
+
+.queue {
+  overflow-wrap: anywhere;       /* a long queue wraps instead of widening the panel */
+}
+
 .arcade-btn:disabled {
   opacity: 0.4;                  /* greyed out when it can't be used */
   cursor: default;               /* no hand cursor */

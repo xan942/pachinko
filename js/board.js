@@ -1,6 +1,7 @@
 // board.js — builds a new random board of pegs for each drop
 
-import { BOARD, BALL, PEG, DROP, COLORS, POCKET } from "./config.js"; // tuning values
+import { BOARD, BALL, PEG, DROP, COLORS, POCKET, FORMATION } from "./config.js"; // tuning values
+import { placeFormation } from "./formations.js"; // the predetermined shapes
 
 // pickWeighted: choose one entry from a list; a bigger weight means more likely
 function pickWeighted(rng, list) {
@@ -27,29 +28,73 @@ function pegColor(peg) {
   return COLORS[peg.type]; // value, additive, mine, push
 }
 
-// generateBoard: returns a list of pegs, each { x, y, type, value, add, mine, color, claimed }
+// makePeg: a new peg at (x, y) with a random type and, for its type, a value, additive or mine tier
+function makePeg(rng, x, y, formation) {
+  const type = pickWeighted(rng, PEG.types).type; // which kind of peg
+  const value = type === "value" ? pickWeighted(rng, PEG.values).value : 0; // $1–$3 for a value peg, $0 otherwise
+  const add = type === "additive" ? rollAdditive(rng) : 0; // 0.05–2.00 for an additive peg, 0 otherwise
+  const mine = type === "mine" ? pickWeighted(rng, PEG.mines) : null; // mine tier, for a mine
+  const peg = { x, y, type, value, add, mine, formation, claimed: false }; // the peg; formation = shape name, or null when scattered
+  peg.color = pegColor(peg); // its colour, worked out once
+  return peg; // ready to place
+}
+
+// generateBoard: returns a list of pegs, each { x, y, type, value, add, mine, formation, color, claimed }
+// Formations go down first (1–3 shapes, up to about half the pegs); random scatter fills the rest.
 export function generateBoard(rng) {
   const pegs = []; // pegs placed so far
   const target = PEG.count + Math.round((rng() * 2 - 1) * PEG.countJitter); // 125–155 pegs this time
   const minDist = PEG.minGap * BALL.radius * 2 + PEG.radius * 2; // centre-to-centre distance that leaves the gap
   const clear = DROP.clearZone * BALL.radius * 2; // radius kept empty around the drop point
-  const left = BOARD.wall + PEG.margin; // leftmost x a peg may use
-  const right = BOARD.width - BOARD.wall - PEG.margin; // rightmost x a peg may use
-  let tries = 0; // placement attempts so far
+  const bounds = {
+    left: BOARD.wall + PEG.margin, // leftmost x a peg may use
+    right: BOARD.width - BOARD.wall - PEG.margin, // rightmost x a peg may use
+    top: PEG.top, // highest a peg may sit
+    bottom: PEG.bottom, // lowest a peg may sit
+  };
+  // fits: true when (x, y) keeps clear of the drop point and of every peg already placed,
+  // except the pegs in `own` (the shape being placed, whose pegs are spaced by FORMATION.gap instead)
+  const fits = (x, y, own = []) =>
+    Math.hypot(x - DROP.x, y - DROP.y) >= clear &&
+    !pegs.some(
+      (p) => !own.includes(p) && Math.hypot(p.x - x, p.y - y) < minDist,
+    );
+
+  const shapes =
+    FORMATION.min + Math.floor(rng() * (FORMATION.max - FORMATION.min + 1)); // 1–3 formations this board
+  const budget = Math.round(target * FORMATION.share); // most pegs the formations may use
+  let placed = 0; // formations on the board so far
+  for (let t = 0; t < shapes * 4 && placed < shapes; t++) {
+    // one formation at a time, until the count is reached (a few tries each, as some won't fit)
+    const shape = FORMATION.shapes[Math.floor(rng() * FORMATION.shapes.length)]; // which shape
+    const spacing = FORMATION.gap * BALL.radius * 2 + PEG.radius * 2; // centre to centre inside a shape
+    const pts = placeFormation(
+      rng,
+      shape,
+      FORMATION.baseSize,
+      FORMATION.scale,
+      spacing,
+      bounds,
+    ); // turned and placed
+    if (!pts) continue; // didn't fit at that size and angle: skip it
+    const own = []; // this shape's pegs
+    for (const { x, y } of pts) {
+      // each point of the shape becomes a peg, unless it lands too close to the drop point or another shape
+      if (fits(x, y, own)) own.push(makePeg(rng, x, y, shape)); // keep it
+    }
+    if (own.length < pts.length * FORMATION.keep) continue; // lost too many pegs to an overlap: skip it rather than leave a fragment
+    if (pegs.length + own.length > budget) continue; // too many pegs: skip the whole shape rather than cut it short
+    pegs.push(...own); // the shape goes on the board
+    placed += 1; // count it
+  }
+
+  let tries = 0; // scatter placement attempts so far
   while (pegs.length < target && tries < target * 50) {
-    // stop when full, or after too many misses
+    // scatter: stop when full, or after too many misses
     tries++; // count this attempt
-    const x = left + rng() * (right - left); // random x between the walls
-    const y = PEG.top + rng() * (PEG.bottom - PEG.top); // random y inside the peg area
-    if (Math.hypot(x - DROP.x, y - DROP.y) < clear) continue; // too close to the drop point: skip
-    if (pegs.some((p) => Math.hypot(p.x - x, p.y - y) < minDist)) continue; // too close to another peg: skip
-    const type = pickWeighted(rng, PEG.types).type; // which kind of peg
-    const value = type === "value" ? pickWeighted(rng, PEG.values).value : 0; // $1–$3 for a value peg, $0 otherwise
-    const add = type === "additive" ? rollAdditive(rng) : 0; // 0.05–2.00 for an additive peg, 0 otherwise
-    const mine = type === "mine" ? pickWeighted(rng, PEG.mines) : null; // mine tier, for a mine
-    const peg = { x, y, type, value, add, mine, claimed: false }; // the peg
-    peg.color = pegColor(peg); // its colour, worked out once
-    pegs.push(peg); // keep it
+    const x = bounds.left + rng() * (bounds.right - bounds.left); // random x between the walls
+    const y = bounds.top + rng() * (bounds.bottom - bounds.top); // random y inside the peg area
+    if (fits(x, y)) pegs.push(makePeg(rng, x, y, null)); // keep it
   }
   return pegs; // the finished board
 }

@@ -12,7 +12,7 @@ export const BALL = {
   radius: 8, // ball size (16 px across)
   restitution: 0.5, // bounciness: 0 = stops dead, 1 = loses no speed
   friction: 0.01, // how much the ball grips a peg as it rolls past
-  tier: 1, // tier multiplier (m) of every ball for now
+  tier: 1, // tier multiplier (m) of the starting balls and free balls
   maxOnBoard: 20, // split pegs do nothing once this many balls are in play
   maxPortals: 3, // a ball can be sent back to the top at most this many times
 };
@@ -53,6 +53,18 @@ export const PEG = {
   additive: { min: 0.05, max: 2, power: 3 }, // additive = min + (max − min) × r^power; a higher power makes low values more common
   pushSpeed: 1.5, // a push peg sets the ball's speed to this × its current speed...
   pushMinSpeed: 4, // ...but never slower than this
+};
+
+export const FORMATION = {
+  // the predetermined peg shapes (Tuning Table → Board); scatter fills the rest of the board
+  min: 1, // fewest formations on a board
+  max: 3, // most formations on a board
+  share: 0.5, // formations use at most this share of the board's pegs
+  baseSize: 360, // a shape's size at scale 1, in pixels
+  scale: [0.5, 1.5], // random size range, × baseSize
+  keep: 0.8, // a shape that loses more than 20% of its pegs to an overlap is left out
+  gap: 1.25, // gap between pegs of the same shape, in ball diameters (tighter than PEG.minGap, still wide enough for a ball)
+  shapes: ["triangle", "diamond", "ring", "row", "vfunnel", "grid", "arc"], // equally likely
 };
 
 export const COLORS = {
@@ -101,6 +113,8 @@ export const SHOP = {
   priceScale: 0.03, // prices rise 3% of base per ball dropped
   pegScale: 0.02, // peg values rise 2% per ball dropped (slower, which is what ends a run)
   confirmMs: 3000, // Cash out needs a second click within 3 s
+  tiers: [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3], // the ball tiers on sale, cheapest first
+  queueShown: 8, // the HUD lists this many queued balls, then "+N more"
 };
 export const SCOREBOARD = {
   // the global scoreboard (footprintz data API, Phase 2)

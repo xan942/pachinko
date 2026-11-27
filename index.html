@@ -13,8 +13,14 @@
       <p>Balls Dropped: <span id="drops">0</span></p>                        <!-- balls dropped this run; drives prices and peg values -->
       <p>Bank: $<span id="bank">0</span></p>                         <!-- money in the bank -->
       <p>Balls: <span id="balls">5</span></p>                        <!-- balls left to drop -->
+      <p class="queue">Next: <span id="queue">1x · 1x · 1x · 1x · 1x</span></p> <!-- the queue in drop order, front first -->
+      <p class="tier-pick">Tier                                      <!-- the shop's tier picker: ▲ higher, ▼ lower -->
+        <button id="tier-up" class="arcade-btn" type="button" aria-label="Higher tier">▲</button>
+        <span id="tier">1x</span>                                    <!-- the tier the Buy button buys -->
+        <button id="tier-down" class="arcade-btn" type="button" aria-label="Lower tier">▼</button>
+      </p>
       <p class="buttons">                                            <!-- the two run buttons, side by side -->
-        <button id="buy" class="arcade-btn" type="button">Buy 1x ball · $<span id="price">10</span></button> <!-- buy one ball at the current price -->
+        <button id="buy" class="arcade-btn" type="button">Buy <span id="buy-tier">1x</span> ball · $<span id="price">10</span></button> <!-- buy one ball of the picked tier at the current price -->
         <button id="cashout" class="arcade-btn" type="button">Cash out</button> <!-- end the run and keep the bank as the score -->
       </p>
       <p class="help">Score = your bank when the run ends</p>          <!-- what the scoreboard records -->

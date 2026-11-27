@@ -40,7 +40,12 @@ const hud = {
   balls: document.getElementById("balls"), // balls left in the inventory
   lastDrop: document.getElementById("last-drop"), // the last drop's table, one row per ball
   lastTouches: document.getElementById("last-touches"), // pegs that ball claimed
-  price: document.getElementById("price"), // the 1x ball's price, on the Buy button
+  queue: document.getElementById("queue"), // the queue, front first
+  tier: document.getElementById("tier"), // the tier picked in the shop
+  tierUp: document.getElementById("tier-up"), // ▲: next tier up
+  tierDown: document.getElementById("tier-down"), // ▼: next tier down
+  buyTier: document.getElementById("buy-tier"), // the picked tier, on the Buy button
+  price: document.getElementById("price"), // the picked tier's price, on the Buy button
   buy: document.getElementById("buy"), // the Buy button
   cashout: document.getElementById("cashout"), // the Cash out button
 };
@@ -59,6 +64,7 @@ let dropRows = []; // one row per ball that finished this drop: { pot, mult, pay
 let dropTouches = 0; // pegs claimed by all balls this drop
 let pegScale = 1; // peg values this drop: × (1 + 2% per ball dropped before it)
 let cashoutArmed = 0; // time of the first Cash out click; a second click before it runs out ends the run
+let shopTier = 0; // the picked tier, as a place in SHOP.tiers (0 = 1x); kept between runs
 
 let drops = 0; // balls dropped this run; only drives prices and peg values
 let bank = RUN.startBank; // money; the score when the run ends
@@ -76,13 +82,32 @@ function ballPrice(m = BALL.tier) {
   return Math.round(base * (1 + SHOP.priceScale * drops)); // +3% of base per ball dropped
 }
 
+// tierText: a tier as the HUD shows it, e.g. 1.75 → "1.75x", 2 → "2x"
+function tierText(m) {
+  return `${m}x`; // JavaScript already drops the trailing zeros (2.50 → 2.5)
+}
+
+// queueText: the queue front first, e.g. "1x · 1x · 2x", cut short after SHOP.queueShown balls
+function queueText() {
+  if (inventory.length === 0) return "—"; // nothing queued
+  const shown = inventory.slice(0, SHOP.queueShown).map(tierText).join(" · "); // the first few
+  const more = inventory.length - SHOP.queueShown; // how many are left out
+  return more > 0 ? `${shown} · +${more} more` : shown; // e.g. "… · +3 more"
+}
+
 // updateHud: show the current run state and which buttons can be used
 function updateHud() {
+  const tier = SHOP.tiers[shopTier]; // the picked tier
   hud.drops.textContent = drops; // balls dropped
   hud.bank.textContent = bank; // bank
   hud.balls.textContent = inventory.length; // balls left
-  hud.price.textContent = ballPrice(); // the 1x price right now
-  hud.buy.disabled = runOver || dropActive || bank < ballPrice(); // only between drops, and only if affordable
+  hud.queue.textContent = queueText(); // which ball drops next, and after it
+  hud.tier.textContent = tierText(tier); // the picked tier
+  hud.buyTier.textContent = tierText(tier); // on the Buy button too
+  hud.price.textContent = ballPrice(tier); // its price right now
+  hud.tierUp.disabled = runOver || shopTier === SHOP.tiers.length - 1; // already at 3x
+  hud.tierDown.disabled = runOver || shopTier === 0; // already at 1x
+  hud.buy.disabled = runOver || dropActive || bank < ballPrice(tier); // only between drops, and only if affordable
   hud.cashout.disabled = runOver || dropActive; // only between drops
   if (
     hud.cashout.disabled ||
@@ -124,13 +149,24 @@ function endRun(reason) {
 function bankrupt() {
   return inventory.length === 0 && bank < ballPrice(); // no to both questions: game over
 }
-// Buy: one 1x ball at the current price, onto the back of the queue
+// Buy: one ball of the picked tier at the current price, onto the back of the queue
 hud.buy.addEventListener("click", () => {
-  const price = ballPrice(); // what it costs now
+  const tier = SHOP.tiers[shopTier]; // the picked tier
+  const price = ballPrice(tier); // what it costs now
   if (runOver || dropActive || bank < price) return; // the button should be disabled, but check anyway
   bank -= price; // pay for it
-  inventory.push(BALL.tier); // the new ball joins the back of the queue
+  inventory.push(tier); // the new ball joins the back of the queue
   updateHud(); // show the new bank and balls
+});
+
+// ▲ / ▼: pick the tier the Buy button buys
+hud.tierUp.addEventListener("click", () => {
+  shopTier = Math.min(shopTier + 1, SHOP.tiers.length - 1); // one tier up, at most 3x
+  updateHud(); // new tier and price
+});
+hud.tierDown.addEventListener("click", () => {
+  shopTier = Math.max(shopTier - 1, 0); // one tier down, at least 1x
+  updateHud(); // new tier and price
 });
 
 // Cash out: the first click asks to confirm, a second click within 3 s ends the run
@@ -382,6 +418,12 @@ function draw() {
     ctx.stroke(); // draw it
     ctx.fillStyle = COLORS.ball; // ball colour
     circle(DROP.x, DROP.y, BALL.radius); // the waiting ball
+    if (inventory[0] !== 1) {
+      // a higher-tier ball shows its tier beside it
+      ctx.font = "12px monospace"; // same font as the pot labels
+      ctx.fillStyle = "#ffffff"; // label colour
+      ctx.fillText(tierText(inventory[0]), DROP.x + 26, DROP.y + 4); // e.g. "2x", right of the ball
+    }
   }
   ctx.font = "12px monospace"; // pot label font
   for (const ball of balls) {
@@ -390,8 +432,8 @@ function draw() {
     ctx.fillStyle = COLORS.ball; // ball colour
     circle(x, y, BALL.radius); // the ball
     ctx.fillStyle = "#ffffff"; // label colour
-    const mult =
-      ball.adds > 0 ? ` ×${Number((ball.tier + ball.adds).toFixed(2))}` : ""; // its multiplier, once it has additives
+    const m = Number((ball.tier + ball.adds).toFixed(2)); // its tier plus any additives
+    const mult = m !== 1 ? ` ×${m}` : ""; // shown unless it's a plain 1x ball
     ctx.fillText(`$${Math.round(ball.pot)}${mult}`, x, y - BALL.radius - 4); // its pot (and multiplier), floating above it
   }
   ctx.font = FLOATER.font; // floater font
