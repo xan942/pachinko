@@ -20,9 +20,9 @@ export const BALL = {
 export const PEG = {
   // peg layout and timing
   radius: 3, // peg dot size
-  count: 140, // pegs per board on average
-  countJitter: 15, // ± random change to that count on each board
-  minGap: 1.6, // smallest gap between two pegs, in ball diameters
+  count: 245, // pegs per board on average
+  countJitter: 26, // ± random change to that count on each board
+  minGap: 1.4, // smallest gap between two pegs, in ball diameters
   margin: 10, // keep pegs this far from the walls
   top: 100, // highest a peg can sit (y grows downward)
   bottom: 680, // lowest a peg can sit; the space below is for the pockets

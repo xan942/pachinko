@@ -1,0 +1,50 @@
+# Deploys the game to footprintz.fyi/pachinko/ and clears that part of the CloudFront cache (Phase 3). # what this file does
+# Signs in to AWS with a short-lived GitHub token (OIDC) as footprintz-pachinko-deploy, a role      # how it signs in
+# that can only write under pachinko/ in the site bucket. No AWS keys are stored.                    # what the role may do
+# Only index.html, css/ and js/ are uploaded: never .git/, .github/, README.md or .gitignore.        # what gets published
+
+name: Deploy pachinko                                                                # the name shown in GitHub's Actions tab
+
+on:                                                                                  # when this workflow runs
+  push:                                                                              # on a push...
+    branches: [main]                                                                 # ...to the main branch
+    paths: ["index.html", "css/**", "js/**", ".github/workflows/deploy.yml"]        # ...that changes the game or this file
+  workflow_dispatch:                                                                 # also allow a manual "Run workflow" button
+
+permissions:                                                                         # what the workflow's GitHub token may do
+  id-token: write                                                                    # request the signed token that AWS checks
+  contents: read                                                                     # read the repository's files, nothing more
+
+concurrency:                                                                         # stop two deploys from running at once
+  group: deploy-pachinko                                                             # all runs share this queue
+  cancel-in-progress: false                                                          # a running deploy finishes; the next one waits
+
+jobs:                                                                                # the work to do
+  deploy:                                                                            # one job, named "deploy"
+    runs-on: ubuntu-24.04                                                            # a fresh GitHub-hosted Ubuntu machine (has the AWS CLI)
+    timeout-minutes: 10                                                              # give up if it takes more than 10 minutes
+    steps:                                                                           # the steps, in order
+      - name: Check out the repository                                               # step 1: get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1      # GitHub's checkout action, pinned to an exact commit (same as footprintz)
+        with:                                                                        # its settings
+          persist-credentials: false                                                 # don't leave a GitHub token on the machine afterwards
+
+      - name: Get temporary AWS credentials                                          # step 2: sign in to AWS
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0 # AWS's sign-in action, pinned (same as footprintz)
+        with:                                                                        # its settings
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}                         # the Pachinko deploy role (repository secret, masked in logs)
+          aws-region: us-east-2                                                      # the region the bucket lives in
+          mask-aws-account-id: true                                                  # hide the AWS account number in the logs
+
+      - name: Collect the game files                                                 # step 3: only what the browser needs
+        run: mkdir -p out && cp -r index.html css js out/                            # out/ = index.html, css/, js/ and nothing else
+
+      - name: Upload to pachinko/ in S3                                              # step 4: copy the game to the bucket
+        env:                                                                         # values handed to the command below
+          SITE_BUCKET: ${{ secrets.SITE_BUCKET }}                                    # the bucket name (repository secret, masked in logs)
+        run: aws s3 sync out/ "s3://$SITE_BUCKET/pachinko" --delete --only-show-errors # upload changes, delete removed files (inside pachinko/ only)
+
+      - name: Clear the CloudFront cache for /pachinko/                              # step 5: make visitors get the new files
+        env:                                                                         # values handed to the command below
+          DISTRIBUTION_ID: ${{ secrets.DISTRIBUTION_ID }}                            # the distribution ID (repository secret, masked in logs)
+        run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/pachinko/*" --query Invalidation.Status --output text # clear only the game's files

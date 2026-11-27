@@ -43,7 +43,7 @@ function makePeg(rng, x, y, formation) {
 // Formations go down first (1–3 shapes, up to about half the pegs); random scatter fills the rest.
 export function generateBoard(rng) {
   const pegs = []; // pegs placed so far
-  const target = PEG.count + Math.round((rng() * 2 - 1) * PEG.countJitter); // 125–155 pegs this time
+  const target = PEG.count + Math.round((rng() * 2 - 1) * PEG.countJitter); // PEG.count ± PEG.countJitter pegs this time (219–271)
   const minDist = PEG.minGap * BALL.radius * 2 + PEG.radius * 2; // centre-to-centre distance that leaves the gap
   const clear = DROP.clearZone * BALL.radius * 2; // radius kept empty around the drop point
   const bounds = {
