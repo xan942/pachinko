@@ -132,6 +132,11 @@ body {
   cursor: pointer;               /* clickable */
 }
 
+a.arcade-btn {
+  display: inline-block;         /* a link styled as a button: takes padding and a border */
+  text-decoration: none;         /* no link underline */
+}
+
 .arcade-btn:focus-visible {
   outline: 2px solid #f5e642;    /* yellow ring when reached with Tab */
 }
