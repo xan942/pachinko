@@ -56,7 +56,7 @@ export const PEG = {
 };
 
 export const FORMATION = {
-  // the predetermined peg shapes (Tuning Table → Board); scatter fills the rest of the board
+  // the predetermined peg shapes; scatter fills the rest of the board
   min: 1, // fewest formations on a board
   max: 3, // most formations on a board
   share: 0.5, // formations use at most this share of the board's pegs
@@ -107,7 +107,7 @@ export const RUN = {
   startBank: 0, // money in the bank
 };
 export const SHOP = {
-  // ball prices and how they rise as the run goes on (Tuning Table → Balls, Price Scaling)
+  // ball prices and how they rise as the run goes on
   basePrice: 10, // a 1x ball costs $10 before scaling
   tierStep: 8, // +$8 for each +1x of multiplier ($26 for 3x)
   priceScale: 0.03, // prices rise 3% of base per ball dropped
@@ -117,7 +117,7 @@ export const SHOP = {
   queueShown: 8, // the HUD lists this many queued balls, then "+N more"
 };
 export const SCOREBOARD = {
-  // the global scoreboard (footprintz data API, Phase 2)
+  // the global scoreboard (footprintz data API at /api/scores)
   api: "/api/scores", // same-site path on footprintz.fyi; no CORS needed
   timeoutMs: 5000, // give up on a call after 5 s
   maxScore: 1000000, // the API's MAX_SCORE: higher scores are refused

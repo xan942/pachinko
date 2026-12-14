@@ -1,6 +1,6 @@
 // arcade.js — the arcade-style initials picker: three letter slots, set with keys or buttons
 //
-// pickInitials(host) fills an element (the game-over dialog, Step 3) with the picker and
+// pickInitials(host) fills an element (inside the game-over dialog) with the picker and
 // resolves to the chosen initials, e.g. "ABC", when the player presses Enter or OK.
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"; // the only letters the scoreboard accepts

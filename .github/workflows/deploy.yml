@@ -1,4 +1,4 @@
-# Deploys the game to footprintz.fyi/pachinko/ and clears that part of the CloudFront cache (Phase 3). # what this file does
+# Deploys the game to footprintz.fyi/pachinko/ and clears that part of the CloudFront cache.        # what this file does
 # Signs in to AWS with a short-lived GitHub token (OIDC) as footprintz-pachinko-deploy, a role      # how it signs in
 # that can only write under pachinko/ in the site bucket. No AWS keys are stored.                    # what the role may do
 # Only index.html, css/ and js/ are uploaded: never .git/, .github/, README.md or .gitignore.        # what gets published
